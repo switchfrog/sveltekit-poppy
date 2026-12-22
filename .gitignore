@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.tgz
+fixture/.svelte-kit/
+fixture/build/
+fixture/src/paraglide/
+fixture/project.inlang/cache/

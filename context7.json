@@ -1,0 +1,6 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "sveltekit-poppy",
+  "description": "SvelteKit handle hook for Poppy 1.0 discovery and OAuth protected resource metadata",
+  "excludeFolders": ["fixture", "tests", "dist"]
+}

@@ -1,0 +1,73 @@
+{
+  "name": "sveltekit-poppy",
+  "version": "0.1.0",
+  "description": "SvelteKit handle hook for Poppy 1.0 discovery and OAuth protected resource metadata",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "author": "Switchfrog",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/switchfrog/sveltekit-poppy.git"
+  },
+  "keywords": [
+    "sveltekit",
+    "poppy",
+    "personal-agent-protocol",
+    "well-known",
+    "ai-agents",
+    "oauth"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsdown src/index.ts --format esm,cjs --dts --clean",
+    "prepack": "npm run build",
+    "typecheck": "tsc --noEmit",
+    "fixture": "cd fixture && paraglide-js compile --strategy preferredLanguage baseLocale && vite build && tsc --noEmit",
+    "test": "npm run build && npm run fixture && node --test tests/*.spec.ts",
+    "check:package": "publint --strict && attw --pack .",
+    "test:kit3": "node scripts/test-kit3.ts"
+  },
+  "peerDependencies": {
+    "@sveltejs/kit": "^2.0.0 || ^3.0.0"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "0.18.6",
+    "@inlang/paraglide-js": "3.5.1",
+    "@sveltejs/adapter-node": "5.5.8",
+    "@sveltejs/kit": "2.70.4",
+    "@sveltejs/vite-plugin-svelte": "7.3.3",
+    "@types/node": "26.6.12",
+    "publint": "0.3.25",
+    "svelte": "5.63.0",
+    "tsdown": "0.23.11",
+    "typescript": "5.9.3",
+    "vite": "8.4.4"
+  },
+  "homepage": "https://github.com/switchfrog/sveltekit-poppy#readme",
+  "bugs": "https://github.com/switchfrog/sveltekit-poppy/issues",
+  "publishConfig": {
+    "access": "public"
+  }
+}
