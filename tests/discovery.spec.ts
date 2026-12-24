@@ -73,6 +73,16 @@ test("publishes the configured interfaces and separates OAuth metadata", async (
   });
 });
 
+test("a guest MCP endpoint can include a query without claiming path-scoped metadata", async () => {
+  const apis = [
+    { type: "mcp", url: "https://example.test/mcp?tenant=shop", description: "Search" },
+  ] as const;
+  const handle = poppy({ organization, apis });
+  assert.deepEqual((await (await request(handle, discovery)).json()).apis, apis);
+  assert.equal((await request(handle, metadata)).status, 404);
+  assert.equal(await (await request(handle, metadata + "/mcp")).text(), "app");
+});
+
 test("disabled sign-in retains issuer and omits empty scopes", async () => {
   const handle = poppy({
     organization,

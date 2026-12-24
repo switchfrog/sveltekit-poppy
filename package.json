@@ -1,7 +1,7 @@
 {
   "name": "sveltekit-poppy",
   "version": "0.1.0",
-  "description": "SvelteKit handle hook for Poppy 1.0 discovery and OAuth protected resource metadata",
+  "description": "SvelteKit handle hook for Personal Agent Protocol (Poppy 1.0) discovery at /.well-known/poppy.json and RFC 9728 OAuth metadata.",
   "license": "MIT",
   "engines": {
     "node": ">=22.18.0"
@@ -17,7 +17,11 @@
     "personal-agent-protocol",
     "well-known",
     "ai-agents",
-    "oauth"
+    "oauth",
+    "poppy.json",
+    "agent-discovery",
+    "rfc9728",
+    "oauth-protected-resource"
   ],
   "type": "module",
   "sideEffects": false,
@@ -47,7 +51,7 @@
     "fixture": "cd fixture && paraglide-js compile --strategy preferredLanguage baseLocale && vite build && tsc --noEmit",
     "test": "npm run build && npm run fixture && node --test tests/*.spec.ts",
     "check:package": "publint --strict && attw --pack .",
-    "test:kit3": "node scripts/test-kit3.ts"
+    "test:kit2": "npm run build && node scripts/test-kit2.ts"
   },
   "peerDependencies": {
     "@sveltejs/kit": "^2.0.0 || ^3.0.0"
@@ -55,19 +59,22 @@
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.6",
     "@inlang/paraglide-js": "3.5.1",
-    "@sveltejs/adapter-node": "5.5.8",
-    "@sveltejs/kit": "2.70.4",
-    "@sveltejs/vite-plugin-svelte": "7.3.3",
+    "@sveltejs/adapter-node": "6.0.8",
+    "@sveltejs/kit": "3.6.0",
+    "@sveltejs/vite-plugin-svelte": "7.4.0",
     "@types/node": "26.6.12",
     "publint": "0.3.25",
     "svelte": "5.63.0",
     "tsdown": "0.23.11",
-    "typescript": "5.9.3",
-    "vite": "8.4.4"
+    "typescript": "6.0.3",
+    "vite": "8.4.5"
   },
   "homepage": "https://github.com/switchfrog/sveltekit-poppy#readme",
   "bugs": "https://github.com/switchfrog/sveltekit-poppy/issues",
   "publishConfig": {
     "access": "public"
+  },
+  "dependencies": {
+    "poppy-core": "^0.1.0"
   }
 }

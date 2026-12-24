@@ -34,7 +34,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: TEST_BASE=/shop npm test
-      - run: npm run test:kit3
+      - run: npm run test:kit2
       - run: npm run check:package
       - run: npm pack --ignore-scripts
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

@@ -1,63 +1,86 @@
 import type { sequence } from "@sveltejs/kit/hooks";
-import { parse, type PoppyOptions } from "./options";
+import {
+  createResponder,
+  discoveryPath,
+  metadataPath,
+  parseOptions,
+  type OAuth,
+  type PoppyOptions as Options,
+} from "poppy-core";
 
-export type { PoppyOptions };
+export interface PoppyOptions extends Omit<Options, "supabaseUrl" | "auth" | "oauth"> {
+  oauth?: Omit<OAuth, "resourcePaths"> | undefined;
+  /** Pass resolve("") (Kit 3) or resolve("/") (Kit 2.26+) from $app/paths when using paths.base. */
+  base?: string | undefined;
+}
 
-const oauthPath = "/.well-known/oauth-protected-resource";
+function parseBase(value = "") {
+  if (typeof value !== "string") throw new TypeError("sveltekit-poppy: invalid base");
+  const base = value.replace(/\/$/, "");
+  if (!base) return "";
+  // URL silently collapses dot segments and accepts malformed escapes.
+  if (!/^(?:\/[^/?#\\\s]+)+$/.test(base) || /%(?![\da-f]{2})|\/(?:\.|%2e){1,2}(?:\/|$)/i.test(base))
+    throw new TypeError("sveltekit-poppy: invalid base");
+  return new URL(base, "https://example.invalid").pathname;
+}
 
-function response(method: string, status: 200 | 304 | 404 | 405 | 412, body?: string) {
-  const cacheable = status === 200 || status === 304;
-  const headers = new Headers({
-    "Content-Type": "application/json; charset=utf-8",
-    "Cache-Control": cacheable ? "public, max-age=3600" : "no-store",
-  });
-  if (cacheable) headers.set("Vary", "Host");
-  if (status === 405) headers.set("Allow", "GET, HEAD");
-  return new Response(method === "HEAD" ? null : body, { status, headers });
+function compile({ manageOAuthRoute = true, ...options }: Options) {
+  try {
+    // Guest sites reserve a root 404, not OAuth metadata for each advertised MCP URL.
+    const config = parseOptions({
+      ...options,
+      manageOAuthRoute: !options.oauth && manageOAuthRoute === true ? false : manageOAuthRoute,
+    });
+    return createResponder({ ...config, manageOAuthRoute });
+  } catch (cause) {
+    if (!(cause instanceof TypeError)) throw cause;
+    throw new TypeError(`sveltekit-poppy: ${cause.message}`, { cause });
+  }
 }
 
 /** Create a SvelteKit server hook. Invalid discovery settings throw during initialization. */
-export function poppy(options: PoppyOptions): ReturnType<typeof sequence> {
-  const { documents, base, manageOAuthRoute } = parse(options);
-  const discovery = base + "/.well-known/poppy.json";
-  const metadata = base + oauthPath;
+export function poppy({
+  base,
+  manageOAuthRoute,
+  ...options
+}: PoppyOptions): ReturnType<typeof sequence> {
+  const prefix = parseBase(base);
+  const core = compile({ ...options, manageOAuthRoute });
+  const discovery = prefix + discoveryPath;
+  const metadata = prefix + metadataPath;
 
   return function poppyHandle({ event, resolve }) {
     const { pathname, host } = event.url;
     const path = pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
     // SvelteKit exposes the originating page's pathname for data and remote requests.
-    if (event.isDataRequest || event.isRemoteRequest || (path !== discovery && path !== metadata)) {
+    if (event.isDataRequest || event.isRemoteRequest || (path !== discovery && path !== metadata))
       return resolve(event);
-    }
     if (path === metadata) {
       // Route groups don't appear in URLs. A catch-all is not an app-owned metadata endpoint.
-      const manage = manageOAuthRoute ?? event.route?.id?.replace(/\/\([^)]+\)/g, "") !== oauthPath;
+      const manage =
+        manageOAuthRoute ?? event.route?.id?.replace(/\/\([^)]+\)/g, "") !== metadataPath;
       if (!manage) return resolve(event);
     }
-
     const { headers, method } = event.request;
     const platform = event.platform as { env?: { POPPY_ENABLED?: unknown } } | undefined;
     const binding = platform?.env?.POPPY_ENABLED;
     const enabled = binding === undefined ? globalThis.process?.env?.POPPY_ENABLED : binding;
-    const pair = documents.get(host);
-    const body = path === discovery ? pair?.discovery : pair?.metadata;
-    // The adapter selects the public origin. Reject invalid raw Host forms that URL silently normalizes.
+    // The adapter selects the public origin. Reject raw Host forms that URL silently normalizes.
     const raw = headers.get("host")?.toLowerCase();
-    if (
-      !body ||
-      (enabled !== undefined && enabled !== "true" && enabled !== true) ||
-      (raw !== undefined && raw !== host && !validProxyHost(raw))
-    ) {
-      return response(method, 404, '{"error":"not_found"}');
-    }
-    if (method !== "GET" && method !== "HEAD") {
-      return response(method, 405, '{"error":"method_not_allowed"}');
-    }
-    const match = headers.get("if-match");
-    if (match !== null && match !== "*")
-      return response(method, 412, '{"error":"precondition_failed"}');
-    if (headers.get("if-none-match") === "*") return response(method, 304);
-    return response(method, 200, body);
+    const allowed =
+      (enabled === undefined || enabled === "true" || enabled === true) &&
+      (raw === undefined || raw === host || validProxyHost(raw));
+    const result = core.respond({
+      path: path.slice(prefix.length),
+      method,
+      host: allowed ? host : undefined,
+      ifMatch: headers.get("if-match"),
+      ifNoneMatch: headers.get("if-none-match"),
+    });
+    if (!result) return resolve(event);
+    if (result.status === 200 || result.status === 304)
+      result.headers["Cache-Control"] = "public, max-age=3600";
+    return new Response(result.body, result);
   };
 }
 

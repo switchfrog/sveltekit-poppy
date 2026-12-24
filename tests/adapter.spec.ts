@@ -50,7 +50,9 @@ test("adapter-node serves discovery before Paraglide and the catch-all", async (
   const head = await probe(discovery, "HEAD", "shop.example.test:8443");
   assert.equal(head.status, 200);
   assert.equal(head.body, "");
-  const post = await probe(discovery, "POST");
+  const post = await probe(discovery, "POST", "example.test", {
+    "content-type": "application/json",
+  });
   assert.equal(post.status, 405);
   assert.equal(post.headers.allow, "GET, HEAD");
   const cached = await probe(discovery, "GET", "example.test", { "if-none-match": "*" });

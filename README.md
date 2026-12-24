@@ -4,7 +4,7 @@ SvelteKit 2 and 3 server hook for [Personal Agent Protocol (Poppy 1.0)](https://
 
 Dropping a static `poppy.json` file into `static/.well-known/` breaks down when preview deploys like `*.vercel.app` or `*.pages.dev` advertise themselves as `example.com`, or when SvelteKit's HTML error and catch-all routes answer `/.well-known/oauth-protected-resource` where agents expect a JSON `404`. On those two `/.well-known/` paths, `sveltekit-poppy` checks `event.url.host` and returns a JSON `404` on unlisted hosts (and on `oauth-protected-resource` when OAuth isn't configured); every other request passes straight through to `resolve(event)`.
 
-Runs on Node.js 22.18+, Cloudflare Workers/Pages, Bun, and Deno. Requires a SvelteKit server adapter rather than `adapter-static`.
+Built on `poppy-core`, it runs on Node.js 22.18+, Cloudflare Workers/Pages, Bun, and Deno. Requires a SvelteKit server adapter rather than `adapter-static`.
 
 ## Install
 
@@ -27,8 +27,10 @@ export const handle = poppy({
 If you already have server hooks, compose them with `sequence` from `@sveltejs/kit/hooks`. Put `poppy()` after outer security-header hooks and ahead of i18n/Paraglide locale redirects, auth gates, or HTML fallbacks:
 
 ```ts
+// src/hooks.server.ts
 import { sequence } from "@sveltejs/kit/hooks";
 import { poppy } from "sveltekit-poppy";
+import { authHandle, i18nHandle, securityHeaders } from "$lib/server/hooks";
 
 export const handle = sequence(
   securityHeaders,
@@ -61,6 +63,12 @@ curl -H 'Host: example.com' http://127.0.0.1:5173/.well-known/poppy.json
 ```
 
 `web: {}` advertises ordinary signed-out web browsing. Until you configure `oauth`, `GET /.well-known/oauth-protected-resource` returns a JSON `404` (`{"error":"not_found"}`).
+
+Against a built server (such as `node build` on `adapter-node`; Vite's dev server blocks unknown `Host` headers with `403` before hooks run), check discovery, host isolation, and `HEAD` handling with [`poppy-conformance`](https://github.com/switchfrog/poppy-conformance):
+
+```sh
+npx poppy-conformance --url http://127.0.0.1:3000 --host example.com
+```
 
 If you do this often, add `server: { allowedHosts: ["example.com"] }` in `vite.config.ts`. Or, to open `http://127.0.0.1:5173/.well-known/poppy.json` directly in a browser during local dev without leaking a local host to production, gate `127.0.0.1:5173` on `dev` from `$app/environment`:
 
@@ -132,7 +140,7 @@ With `oauth` configured, the two routes return:
 }
 ```
 
-`scopes_supported` is optional: omitting it leaves that key out of `oauth-protected-resource` so agents read supported scopes from your OAuth issuer's server metadata instead. Setting `oauth.disabled: true` keeps returning `200` with your issuer identity on both routes and adds `auth.disabled: true` in `poppy.json` so agents don't offer sign-in.
+`scopes_supported` is optional: omitting it leaves that key out of `oauth-protected-resource` so agents read supported scopes from your OAuth issuer's server metadata instead. Setting `oauth.disabled: true` (with `scopes_supported`, `scopes`, and `scope_hints` omitted) keeps returning `200` with your issuer identity on both routes and adds `auth.disabled: true` in `poppy.json` so agents don't offer sign-in.
 
 ### App-owned OAuth routes
 
@@ -152,7 +160,8 @@ export interface PoppyOptions {
     logo_uri?: string;   // https:// URL
   };
   hosts?: readonly string[];      // replaces [organization.domain]; list organization.domain too to keep both
-  base?: string;                  // subpath prefix like "/docs"; pass resolve("/") from "$app/paths"
+  base?: string;                  // subpath prefix like "/docs"; pass resolve("") (Kit 3) or resolve("/") (Kit 2.26+) from "$app/paths"
+  enabled?: boolean;              // default: true; false returns a JSON 404 on managed paths
   manageOAuthRoute?: boolean;     // default: auto-detect exact app route
   web?: {
     disabled?: boolean;                // API/agent-only; requires apis or agent
@@ -194,7 +203,7 @@ export interface PoppyOptions {
 
 `agent`, `tasks`, `extensions`, and `web` pass straight through to the corresponding Poppy 1.0 discovery fields. When `hosts` lists multiple domains, each response sets both `organization.domain` in `poppy.json` and `resource` (`https://<matched-host>`) in `oauth-protected-resource` to whichever host matched `event.url.host`.
 
-Note that passing `oauth.scopes_supported` throws at startup when `oauth.disabled` is `true` or `manageOAuthRoute` is `false`, and `supported_versions` (e.g. `{ "0.4": "https://example.com/poppy-0.4.json" }`) only works when `hosts` contains a single domain matching those URLs.
+Note that non-empty `oauth.scopes_supported` throws at startup when `manageOAuthRoute` is `false`, and `oauth.disabled: true` requires omitting `scopes`, `scope_hints`, and any non-empty `scopes_supported`. `supported_versions` (e.g. `{ "0.4": "https://example.com/poppy-0.4.json" }`) only works when `hosts` contains a single domain matching those URLs.
 
 ## Deployment notes
 
@@ -204,14 +213,14 @@ Note that passing `oauth.scopes_supported` throws at startup when `oauth.disable
 
 ### Subpaths (`kit.paths.base`) and trailing slashes
 
-Agents always fetch `/.well-known/...` at the origin root. Because SvelteKit rejects URLs outside `kit.paths.base` before running `handle`, pass `base: resolve("/")` from `$app/paths` (or `base` from `$app/paths` before SvelteKit 2.26):
+Agents always fetch `/.well-known/...` at the origin root. Because SvelteKit rejects URLs outside `kit.paths.base` before running `handle`, pass `base: resolve("")` from `$app/paths` on SvelteKit 3 (or `resolve("/")` on SvelteKit 2.26+, and `base` before SvelteKit 2.26):
 
 ```ts
 import { resolve } from "$app/paths";
 import { poppy } from "sveltekit-poppy";
 
 export const handle = poppy({
-  base: resolve("/"),
+  base: resolve(""),
   organization: { name: "Example", domain: "example.com" },
 });
 ```
@@ -234,7 +243,7 @@ Requires Node.js 22.18+:
 npm ci
 npm run typecheck
 npm test
-npm run test:kit3
+npm run test:kit2
 npm run check:package
 ```
 

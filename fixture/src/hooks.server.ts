@@ -13,8 +13,7 @@ const headers: Handle = async ({ event, resolve }) => {
 
 const i18n: Handle = ({ event, resolve }) =>
   paraglideMiddleware(event.request, async ({ request, locale }) => {
-    event.request = request;
-    const response = await resolve(event);
+    const response = await resolve({ ...event, request });
     response.headers.set("Content-Language", locale);
     return response;
   });
@@ -22,7 +21,7 @@ const i18n: Handle = ({ event, resolve }) =>
 export const handle = sequence(
   headers,
   poppy({
-    base: resolve("/"),
+    base: resolve(""),
     organization: { name: "Example", domain: "example.test" },
     hosts: ["example.test", "shop.example.test:8443"],
   }),
