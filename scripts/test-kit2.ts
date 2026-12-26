@@ -8,7 +8,7 @@ const kit2Deps = [
   "@sveltejs/adapter-node@5.5.8",
   "@sveltejs/vite-plugin-svelte@7.4.0",
   "svelte@5.63.0",
-  "vite@8.4.5",
+  "vite@8.4.6",
   "typescript@6.0.3",
   "@types/node@26.6.12",
 ];
