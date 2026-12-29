@@ -1,6 +1,6 @@
 {
   "name": "sveltekit-poppy",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "SvelteKit handle hook for Personal Agent Protocol (Poppy 1.0) discovery at /.well-known/poppy.json and RFC 9728 OAuth metadata.",
   "license": "MIT",
   "engines": {
